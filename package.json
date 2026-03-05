@@ -1,0 +1,19 @@
+{
+  "name": "microservicio-pagos",
+  "version": "2.0.0",
+  "description": "Microservicio de pagos con circuit breaker y maquina de estados",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "nodemon server.js"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.98.0",
+    "cors": "^2.8.6",
+    "express": "^4.22.1",
+    "sqlite3": "^5.1.6"
+  },
+  "devDependencies": {
+    "nodemon": "^3.0.1"
+  }
+}

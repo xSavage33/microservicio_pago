@@ -1,0 +1,885 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Payment Microservice</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap');
+
+  :root {
+    --bg: #0a0c0f;
+    --surface: #111318;
+    --surface2: #181b22;
+    --border: #1e2330;
+    --border2: #252a38;
+    --text: #c9d1e0;
+    --text-dim: #5a6278;
+    --accent: #3b82f6;
+    --accent2: #1d4ed8;
+    --green: #10b981;
+    --yellow: #f59e0b;
+    --red: #ef4444;
+    --purple: #8b5cf6;
+    --mono: 'IBM Plex Mono', monospace;
+    --sans: 'IBM Plex Sans', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 13px;
+    min-height: 100vh;
+  }
+
+  /* HEADER */
+  header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 28px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+
+  .header-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .logo {
+    font-family: var(--mono);
+    font-size: 15px;
+    font-weight: 600;
+    color: #fff;
+    letter-spacing: -0.3px;
+  }
+
+  .logo span { color: var(--accent); }
+
+  .badge-env {
+    font-family: var(--mono);
+    font-size: 10px;
+    background: rgba(59,130,246,0.12);
+    color: var(--accent);
+    border: 1px solid rgba(59,130,246,0.25);
+    padding: 2px 8px;
+    border-radius: 3px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  #health-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--text-dim);
+    display: inline-block;
+    transition: background 0.3s;
+  }
+  #health-dot.up { background: var(--green); box-shadow: 0 0 6px var(--green); }
+  #health-dot.down { background: var(--red); box-shadow: 0 0 6px var(--red); }
+
+  #health-label {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-dim);
+    margin-left: 6px;
+  }
+
+  /* LAYOUT */
+  .layout {
+    display: grid;
+    grid-template-columns: 340px 1fr;
+    gap: 0;
+    min-height: calc(100vh - 53px);
+  }
+
+  .sidebar {
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .main {
+    padding: 20px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  /* CARDS */
+  .card {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    overflow: hidden;
+  }
+
+  .card-header {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .card-title {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-dim);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  .card-body { padding: 14px; }
+
+  /* CIRCUIT BREAKER */
+  .cb-display {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+  }
+
+  .cb-ring {
+    width: 52px; height: 52px;
+    border-radius: 50%;
+    border: 3px solid var(--border2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: all 0.4s;
+    font-size: 18px;
+  }
+
+  .cb-ring.CLOSED  { border-color: var(--green);  box-shadow: 0 0 16px rgba(16,185,129,0.2); }
+  .cb-ring.OPEN    { border-color: var(--red);    box-shadow: 0 0 16px rgba(239,68,68,0.2); }
+  .cb-ring.HALF_OPEN { border-color: var(--yellow); box-shadow: 0 0 16px rgba(245,158,11,0.2); }
+
+  .cb-info { flex: 1; }
+  .cb-state {
+    font-family: var(--mono);
+    font-size: 14px;
+    font-weight: 600;
+    color: #fff;
+  }
+  .cb-state.CLOSED   { color: var(--green); }
+  .cb-state.OPEN     { color: var(--red); }
+  .cb-state.HALF_OPEN { color: var(--yellow); }
+
+  .cb-meta {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-dim);
+    margin-top: 3px;
+  }
+
+  .cb-bar {
+    padding: 0 14px 12px;
+  }
+
+  .bar-track {
+    height: 4px;
+    background: var(--border2);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+
+  .bar-fill {
+    height: 100%;
+    border-radius: 2px;
+    transition: width 0.4s, background 0.4s;
+  }
+
+  /* FORM */
+  .field { margin-bottom: 12px; }
+
+  label {
+    display: block;
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text-dim);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    margin-bottom: 5px;
+  }
+
+  input, select {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border2);
+    border-radius: 4px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 13px;
+    padding: 8px 10px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  input:focus, select:focus {
+    border-color: var(--accent);
+  }
+
+  select option { background: var(--bg); }
+
+  .btn {
+    width: 100%;
+    padding: 10px;
+    border: none;
+    border-radius: 4px;
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    color: #fff;
+  }
+  .btn-primary:hover { background: var(--accent2); }
+
+  .btn-sm {
+    width: auto;
+    padding: 5px 12px;
+    font-size: 11px;
+    border-radius: 3px;
+  }
+
+  .btn-danger { background: rgba(239,68,68,0.15); color: var(--red); border: 1px solid rgba(239,68,68,0.3); }
+  .btn-warn   { background: rgba(245,158,11,0.12); color: var(--yellow); border: 1px solid rgba(245,158,11,0.25); }
+  .btn-ghost  { background: var(--border); color: var(--text-dim); border: 1px solid var(--border2); }
+
+  /* TOAST */
+  #toast-container {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    z-index: 9999;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .toast {
+    font-family: var(--mono);
+    font-size: 12px;
+    padding: 10px 14px;
+    border-radius: 5px;
+    border-left: 3px solid;
+    max-width: 340px;
+    animation: slideIn 0.2s ease;
+    background: var(--surface2);
+    color: var(--text);
+    box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+  }
+
+  .toast.success { border-color: var(--green); }
+  .toast.error   { border-color: var(--red); }
+  .toast.warn    { border-color: var(--yellow); }
+  .toast.info    { border-color: var(--accent); }
+
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateX(20px); }
+    to   { opacity: 1; transform: translateX(0); }
+  }
+
+  /* STATE MACHINE */
+  .states-row {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding: 14px;
+  }
+
+  .state-badge {
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 3px;
+    border: 1px solid;
+    letter-spacing: 0.5px;
+  }
+
+  .state-PENDING    { background: rgba(245,158,11,0.1); color: var(--yellow); border-color: rgba(245,158,11,0.3); }
+  .state-PROCESSING { background: rgba(59,130,246,0.1); color: var(--accent); border-color: rgba(59,130,246,0.3); }
+  .state-PAID       { background: rgba(16,185,129,0.1); color: var(--green);  border-color: rgba(16,185,129,0.3); }
+  .state-FAILED     { background: rgba(239,68,68,0.1);  color: var(--red);    border-color: rgba(239,68,68,0.3); }
+  .state-CANCELLED  { background: rgba(90,98,120,0.15); color: var(--text-dim); border-color: var(--border2); }
+  .state-REFUNDED   { background: rgba(139,92,246,0.1); color: var(--purple); border-color: rgba(139,92,246,0.3); }
+
+  /* STATS */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1px;
+    background: var(--border);
+  }
+
+  .stat-cell {
+    background: var(--surface2);
+    padding: 14px;
+    text-align: center;
+  }
+
+  .stat-num {
+    font-family: var(--mono);
+    font-size: 22px;
+    font-weight: 600;
+    color: #fff;
+  }
+
+  .stat-lbl {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text-dim);
+    letter-spacing: 0.5px;
+    margin-top: 3px;
+  }
+
+  /* TABLE */
+  .tbl-wrap { overflow-x: auto; }
+
+  table { width: 100%; border-collapse: collapse; }
+
+  th {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text-dim);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    padding: 8px 12px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+
+  td {
+    font-family: var(--mono);
+    font-size: 12px;
+    padding: 9px 12px;
+    border-bottom: 1px solid var(--border);
+    color: var(--text);
+    vertical-align: middle;
+  }
+
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: rgba(255,255,255,0.02); }
+
+  td.id-col { color: var(--text-dim); }
+  td.amount-col { color: #fff; font-weight: 500; }
+
+  .actions-col { display: flex; gap: 5px; align-items: center; }
+
+  /* EVENTS PANEL */
+  #events-panel {
+    display: none;
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    border-radius: 6px;
+    overflow: hidden;
+  }
+
+  .event-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .event-item:last-child { border-bottom: none; }
+
+  .event-dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    margin-top: 4px;
+    flex-shrink: 0;
+  }
+
+  .event-time {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text-dim);
+    min-width: 80px;
+  }
+
+  .event-name {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  .event-detail {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-dim);
+    margin-top: 1px;
+  }
+
+  /* EMPTY */
+  .empty {
+    padding: 32px;
+    text-align: center;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text-dim);
+  }
+
+  /* SEPARATOR */
+  hr { border: none; border-top: 1px solid var(--border); }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width: 5px; height: 5px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-left">
+    <div class="logo">payments<span>.</span>svc</div>
+    <div class="badge-env">SIMULATED</div>
+  </div>
+  <div style="display:flex;align-items:center;gap:16px">
+    <span id="health-dot"></span>
+    <span id="health-label">conectando...</span>
+    <button class="btn btn-sm btn-ghost" onclick="loadAll()">Refrescar</button>
+  </div>
+</header>
+
+<div class="layout">
+
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+
+    <!-- Circuit Breaker -->
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">Circuit Breaker</span>
+        <button class="btn btn-sm btn-warn" onclick="resetCB()">Reset</button>
+      </div>
+      <div class="cb-display">
+        <div class="cb-ring" id="cb-ring">⚡</div>
+        <div class="cb-info">
+          <div class="cb-state" id="cb-state">--</div>
+          <div class="cb-meta" id="cb-meta">--</div>
+        </div>
+      </div>
+      <div class="cb-bar">
+        <div style="display:flex;justify-content:space-between;margin-bottom:5px">
+          <span style="font-family:var(--mono);font-size:10px;color:var(--text-dim)">FALLOS</span>
+          <span style="font-family:var(--mono);font-size:10px;color:var(--text-dim)" id="cb-failures-label">0 / 3</span>
+        </div>
+        <div class="bar-track">
+          <div class="bar-fill" id="cb-bar-fill" style="width:0%;background:var(--green)"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- State Machine -->
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">Maquina de Estados</span>
+      </div>
+      <div class="states-row">
+        <span class="state-badge state-PENDING">PENDING</span>
+        <span style="color:var(--text-dim);font-size:11px;align-self:center">→</span>
+        <span class="state-badge state-PROCESSING">PROCESSING</span>
+        <span style="color:var(--text-dim);font-size:11px;align-self:center">→</span>
+        <span class="state-badge state-PAID">PAID</span>
+      </div>
+      <div style="padding:0 14px 6px;display:flex;gap:8px;flex-wrap:wrap">
+        <span class="state-badge state-PROCESSING">PROCESSING</span>
+        <span style="color:var(--text-dim);font-size:11px;align-self:center">→</span>
+        <span class="state-badge state-FAILED">FAILED</span>
+        <span style="color:var(--text-dim);font-size:11px;align-self:center">→</span>
+        <span class="state-badge state-PENDING">PENDING</span>
+      </div>
+      <div style="padding:0 14px 14px;display:flex;gap:8px;flex-wrap:wrap">
+        <span class="state-badge state-PAID">PAID</span>
+        <span style="color:var(--text-dim);font-size:11px;align-self:center">→</span>
+        <span class="state-badge state-REFUNDED">REFUNDED</span>
+      </div>
+      <hr>
+      <div style="padding:10px 14px;display:flex;gap:8px;flex-wrap:wrap">
+        <span class="state-badge state-PENDING">PENDING</span>
+        <span style="color:var(--text-dim);font-size:11px;align-self:center">→</span>
+        <span class="state-badge state-CANCELLED">CANCELLED</span>
+      </div>
+    </div>
+
+    <!-- Nuevo Pago -->
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">Nuevo Pago</span>
+      </div>
+      <div class="card-body">
+        <div class="field">
+          <label>Order ID</label>
+          <input id="f-order" placeholder="order_101" />
+        </div>
+        <div class="field">
+          <label>Monto</label>
+          <input id="f-amount" type="number" placeholder="500.00" />
+        </div>
+        <div class="field">
+          <label>Moneda</label>
+          <select id="f-currency">
+            <option>USD</option>
+            <option>EUR</option>
+            <option>COP</option>
+            <option>MXN</option>
+            <option>BRL</option>
+          </select>
+        </div>
+        <button class="btn btn-primary" onclick="crearPago()">Crear Pago</button>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- MAIN -->
+  <div class="main">
+
+    <!-- Stats -->
+    <div class="card" style="overflow:hidden">
+      <div class="stats-grid" id="stats-grid">
+        <div class="stat-cell"><div class="stat-num" id="st-total">0</div><div class="stat-lbl">TOTAL</div></div>
+        <div class="stat-cell"><div class="stat-num" id="st-paid" style="color:var(--green)">0</div><div class="stat-lbl">PAGADOS</div></div>
+        <div class="stat-cell"><div class="stat-num" id="st-failed" style="color:var(--red)">0</div><div class="stat-lbl">FALLIDOS</div></div>
+      </div>
+    </div>
+
+    <!-- Filters -->
+    <div style="display:flex;gap:8px;align-items:center">
+      <select id="filter-status" onchange="loadPayments()" style="width:auto;background:var(--surface2)">
+        <option value="">Todos los estados</option>
+        <option>PENDING</option>
+        <option>PROCESSING</option>
+        <option>PAID</option>
+        <option>FAILED</option>
+        <option>CANCELLED</option>
+        <option>REFUNDED</option>
+      </select>
+      <input id="filter-order" placeholder="Filtrar por order_id..." oninput="loadPayments()"
+        style="width:200px;background:var(--surface2)" />
+    </div>
+
+    <!-- Payments Table -->
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">Pagos</span>
+        <span id="total-label" style="font-family:var(--mono);font-size:11px;color:var(--text-dim)"></span>
+      </div>
+      <div class="tbl-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Order</th>
+              <th>Monto</th>
+              <th>Moneda</th>
+              <th>Estado</th>
+              <th>Intentos</th>
+              <th>Creado</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody id="payments-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Events Panel -->
+    <div id="events-panel">
+      <div class="card-header" style="background:var(--surface2);border-bottom:1px solid var(--border)">
+        <span class="card-title" id="events-title">Historial de Eventos</span>
+        <button class="btn btn-sm btn-ghost" onclick="closeEvents()">Cerrar</button>
+      </div>
+      <div id="events-body"></div>
+    </div>
+
+  </div>
+</div>
+
+<div id="toast-container"></div>
+
+<script>
+const API = window.location.origin;
+
+// ── TOAST ────────────────────────────────────
+function toast(msg, type = 'info') {
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.textContent = msg;
+  document.getElementById('toast-container').appendChild(el);
+  setTimeout(() => el.remove(), 3500);
+}
+
+// ── CIRCUIT BREAKER ──────────────────────────
+async function loadCB() {
+  try {
+    const res = await fetch(API + '/circuit-breaker');
+    const { circuit_breaker: cb } = await res.json();
+    renderCB(cb);
+  } catch(e) {}
+}
+
+function renderCB(cb) {
+  const ring = document.getElementById('cb-ring');
+  const stateEl = document.getElementById('cb-state');
+  const meta = document.getElementById('cb-meta');
+  const fill = document.getElementById('cb-bar-fill');
+  const label = document.getElementById('cb-failures-label');
+
+  ring.className = 'cb-ring ' + cb.state;
+  stateEl.className = 'cb-state ' + cb.state;
+  stateEl.textContent = cb.state;
+
+  const icons = { CLOSED: '✓', OPEN: '✕', HALF_OPEN: '?' };
+  ring.textContent = icons[cb.state] || '?';
+
+  if (cb.state === 'OPEN' && cb.recoveryIn_ms != null) {
+    const sec = Math.ceil(cb.recoveryIn_ms / 1000);
+    meta.textContent = `Recuperacion en ${sec}s`;
+  } else if (cb.state === 'HALF_OPEN') {
+    meta.textContent = 'Probando recuperacion...';
+  } else {
+    meta.textContent = `Umbral: ${cb.threshold} fallos`;
+  }
+
+  const pct = Math.min(100, (cb.failures / cb.threshold) * 100);
+  fill.style.width = pct + '%';
+  fill.style.background = pct >= 100 ? 'var(--red)' : pct >= 66 ? 'var(--yellow)' : 'var(--green)';
+  label.textContent = `${cb.failures} / ${cb.threshold}`;
+}
+
+async function resetCB() {
+  try {
+    await fetch(API + '/circuit-breaker/reset', { method: 'POST' });
+    toast('Circuit breaker reiniciado', 'success');
+    loadCB();
+  } catch(e) {
+    toast('No se pudo reiniciar el circuit breaker', 'error');
+  }
+}
+
+// ── HEALTH ──────────────────────────────────
+async function loadHealth() {
+  const dot = document.getElementById('health-dot');
+  const lbl = document.getElementById('health-label');
+  try {
+    const res = await fetch(API + '/health');
+    const data = await res.json();
+    dot.className = 'up';
+    lbl.textContent = `UP | ${data.uptime_seconds}s uptime`;
+    renderCB(data.circuit_breaker);
+  } catch(e) {
+    dot.className = 'down';
+    lbl.textContent = 'DOWN';
+  }
+}
+
+// ── STATS ────────────────────────────────────
+async function loadStats() {
+  try {
+    const res = await fetch(API + '/stats/summary');
+    const { stats } = await res.json();
+    const byStatus = {};
+    let total = 0;
+    stats.forEach(s => { byStatus[s.status] = s.count; total += s.count; });
+    document.getElementById('st-total').textContent = total;
+    document.getElementById('st-paid').textContent = byStatus['PAID'] || 0;
+    document.getElementById('st-failed').textContent = byStatus['FAILED'] || 0;
+  } catch(e) {}
+}
+
+// ── PAYMENTS ─────────────────────────────────
+async function loadPayments() {
+  const status   = document.getElementById('filter-status').value;
+  const order_id = document.getElementById('filter-order').value.trim();
+  let url = API + '/payments?';
+  if (status)   url += 'status=' + status + '&';
+  if (order_id) url += 'order_id=' + encodeURIComponent(order_id);
+
+  try {
+    const res  = await fetch(url);
+    const data = await res.json();
+    renderPayments(data.payments, data.total);
+  } catch(e) {
+    toast('No se puede conectar al servidor', 'error');
+  }
+}
+
+function renderPayments(payments, total) {
+  document.getElementById('total-label').textContent = total + ' registros';
+  const tbody = document.getElementById('payments-body');
+
+  if (!payments.length) {
+    tbody.innerHTML = '<tr><td colspan="8"><div class="empty">Sin pagos registrados</div></td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = payments.map(p => {
+    const ts = p.created_at ? p.created_at.replace('T', ' ').slice(0, 19) : '--';
+    return `
+      <tr>
+        <td class="id-col">#${p.id}</td>
+        <td>${esc(p.order_id)}</td>
+        <td class="amount-col">${Number(p.amount).toLocaleString('en-US', {minimumFractionDigits:2})}</td>
+        <td style="color:var(--text-dim)">${p.currency || 'USD'}</td>
+        <td><span class="state-badge state-${p.status}">${p.status}</span></td>
+        <td style="color:var(--text-dim);text-align:center">${p.attempts || 0}</td>
+        <td style="color:var(--text-dim)">${ts}</td>
+        <td>
+          <div class="actions-col">
+            ${p.status === 'PENDING' ? `<button class="btn btn-sm" style="background:rgba(59,130,246,0.15);color:var(--accent);border:1px solid rgba(59,130,246,0.3)" onclick="procesarPago(${p.id})">Procesar</button>` : ''}
+            ${p.status === 'PAID' ? `<button class="btn btn-sm" style="background:rgba(139,92,246,0.12);color:var(--purple);border:1px solid rgba(139,92,246,0.25)" onclick="cambiarEstado(${p.id},'REFUNDED','Reembolso solicitado')">Refund</button>` : ''}
+            ${p.status === 'FAILED' ? `<button class="btn btn-sm btn-warn" onclick="cambiarEstado(${p.id},'PENDING','Reintento manual')">Reintentar</button>` : ''}
+            ${p.status === 'PENDING' ? `<button class="btn btn-sm btn-danger" onclick="cancelarPago(${p.id})">Cancelar</button>` : ''}
+            <button class="btn btn-sm btn-ghost" onclick="verEventos(${p.id})">Log</button>
+          </div>
+        </td>
+      </tr>`;
+  }).join('');
+}
+
+// ── ACTIONS ──────────────────────────────────
+async function crearPago() {
+  const order_id = document.getElementById('f-order').value.trim();
+  const amount   = document.getElementById('f-amount').value;
+  const currency = document.getElementById('f-currency').value;
+
+  if (!order_id || !amount) {
+    toast('Order ID y monto son obligatorios', 'warn');
+    return;
+  }
+
+  const res  = await fetch(API + '/payments', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ order_id, amount: Number(amount), currency })
+  });
+  const data = await res.json();
+
+  if (data.success) {
+    toast(`Pago #${data.payment.id} creado — ${data.payment.status}`, 'success');
+    document.getElementById('f-order').value  = '';
+    document.getElementById('f-amount').value = '';
+    loadAll();
+  } else {
+    toast((data.errors || [data.error]).join(' | '), 'error');
+  }
+}
+
+async function procesarPago(id) {
+  const res  = await fetch(API + '/payments/' + id + '/process', { method: 'POST' });
+  const data = await res.json();
+
+  if (data.circuit_breaker) renderCB(data.circuit_breaker);
+
+  if (data.success) {
+    toast(`Pago #${id} autorizado — ${data.auth_code}`, 'success');
+  } else {
+    toast(`Pago #${id} fallido: ${data.error}`, 'error');
+  }
+  loadAll();
+}
+
+async function cambiarEstado(id, status, reason) {
+  const res  = await fetch(API + '/payments/' + id + '/status', {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status, reason })
+  });
+  const data = await res.json();
+
+  if (data.success) {
+    toast(`Pago #${id}: ${data.previous_status} → ${data.new_status}`, 'success');
+    loadAll();
+  } else {
+    toast(data.error, 'error');
+  }
+}
+
+async function cancelarPago(id) {
+  const res  = await fetch(API + '/payments/' + id, { method: 'DELETE' });
+  const data = await res.json();
+
+  if (data.success) {
+    toast(`Pago #${id} cancelado`, 'warn');
+    loadAll();
+  } else {
+    toast(data.error, 'error');
+  }
+}
+
+// ── EVENTS ───────────────────────────────────
+async function verEventos(id) {
+  const res  = await fetch(API + '/payments/' + id);
+  const data = await res.json();
+
+  document.getElementById('events-title').textContent = `Historial — Pago #${id} (${data.payment.status})`;
+
+  const colors = {
+    CREATED: 'var(--accent)', PROCESSING: 'var(--yellow)', PAID: 'var(--green)',
+    FAILED: 'var(--red)', CANCELLED: 'var(--text-dim)', REFUNDED: 'var(--purple)',
+    PENDING: 'var(--yellow)'
+  };
+
+  document.getElementById('events-body').innerHTML = data.events.length
+    ? data.events.map(e => `
+        <div class="event-item">
+          <div class="event-dot" style="background:${colors[e.event] || 'var(--text-dim)'}"></div>
+          <div style="flex:1">
+            <div style="display:flex;gap:12px;align-items:center">
+              <span class="event-name" style="color:${colors[e.event] || 'var(--text)'}">${e.event}</span>
+              <span class="event-time">${(e.timestamp || '').replace('T',' ').slice(0,19)}</span>
+            </div>
+            ${e.detail ? `<div class="event-detail">${esc(e.detail)}</div>` : ''}
+          </div>
+        </div>`).join('')
+    : '<div class="empty">Sin eventos</div>';
+
+  document.getElementById('events-panel').style.display = 'block';
+  document.getElementById('events-panel').scrollIntoView({ behavior: 'smooth' });
+}
+
+function closeEvents() {
+  document.getElementById('events-panel').style.display = 'none';
+}
+
+// ── UTILS ────────────────────────────────────
+function esc(str) {
+  return String(str || '')
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function loadAll() {
+  loadHealth();
+  loadStats();
+  loadPayments();
+}
+
+loadAll();
+setInterval(loadAll, 8000);
+</script>
+</body>
+</html>
